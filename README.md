@@ -45,13 +45,20 @@ SnapRec eliminates the extra steps:
 
 ## Installation
 
-### Option 1: Download Prebuilt App (Recommended)
+### Option 1: Homebrew (Recommended)
 
-1. Download **`SnapRec-v1.0.0-macOS.zip`** from the [Latest Release](https://github.com/trnqlo85/SnapRec/releases/latest).
-2. Unzip it and drag **`SnapRec.app`** into `/Applications`.
+```bash
+brew tap trnqlo85/snaprec https://github.com/trnqlo85/SnapRec
+brew install --cask snaprec
+```
+
+### Option 2: Download DMG or ZIP
+
+1. Download **`SnapRec-v1.0.0-macOS.dmg`** (or **`SnapRec-v1.0.0-macOS.zip`**) from the [Latest Release](https://github.com/trnqlo85/SnapRec/releases/latest).
+2. Open the `.dmg` and drag **`SnapRec.app`** into **Applications** (or unzip the `.zip` and move **`SnapRec.app`** to `/Applications`).
 3. Open **SnapRec** (if macOS warns about an unidentified developer on an ad-hoc signed app, right-click `SnapRec.app` → **Open**, or run `xattr -cr /Applications/SnapRec.app`).
 
-### Option 2: Build from Source
+### Option 3: Build from Source
 
 Requires macOS 15+ with Xcode Command Line Tools (`swiftc`):
 
