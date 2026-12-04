@@ -607,6 +607,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         openFolderItem.target = self
         menu.addItem(openFolderItem)
 
+        let permissionsMenu = NSMenu()
+        let screenPermItem = NSMenuItem(
+            title: "Screen Recording Settings...",
+            action: #selector(openScreenRecordingSettings),
+            keyEquivalent: ""
+        )
+        screenPermItem.target = self
+        permissionsMenu.addItem(screenPermItem)
+
+        let micPermItem = NSMenuItem(
+            title: "Microphone Settings...",
+            action: #selector(openMicrophoneSettings),
+            keyEquivalent: ""
+        )
+        micPermItem.target = self
+        permissionsMenu.addItem(micPermItem)
+
+        let permissionsRoot = NSMenuItem(title: "Permissions", action: nil, keyEquivalent: "")
+        permissionsRoot.submenu = permissionsMenu
+        menu.addItem(permissionsRoot)
+
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(title: "Quit SnapRec", action: #selector(quitApp), keyEquivalent: "q")
@@ -738,6 +759,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openSaveFolder() {
         NSWorkspace.shared.open(saveDirectory())
+    }
+
+    @objc private func openScreenRecordingSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc private func openMicrophoneSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     @objc private func quitApp() {
