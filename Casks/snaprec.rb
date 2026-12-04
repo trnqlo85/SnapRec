@@ -1,6 +1,6 @@
 cask "snaprec" do
   version "1.0.0"
-  sha256 "ff9c924f16ce81c6521b279cc317321a24830c859d366cf9301f583ee842be45"
+  sha256 "2926f5b054c3ea4595a793c50ef62a10550a7b9213a78a94b28f9b31d021664b"
 
   url "https://github.com/trnqlo85/SnapRec/releases/download/v#{version}/SnapRec-v#{version}-macOS.dmg"
   name "SnapRec"

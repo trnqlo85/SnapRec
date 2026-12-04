@@ -3,6 +3,8 @@ import Carbon
 import ScreenCaptureKit
 import CoreMedia
 import AVFoundation
+import ImageIO
+import UniformTypeIdentifiers
 
 // MARK: - Simple File Logger
 
@@ -371,6 +373,78 @@ final class RegionSelector {
     }
 }
 
+enum RecordingFormat: String, CaseIterable {
+    case mp4 = "mp4"
+    case mov = "mov"
+    case gif = "gif"
+
+    var label: String {
+        switch self {
+        case .mp4: return "MP4 (.mp4)"
+        case .mov: return "MOV (.mov)"
+        case .gif: return "GIF (.gif)"
+        }
+    }
+
+    var shortLabel: String {
+        rawValue.uppercased()
+    }
+
+    var ext: String {
+        rawValue
+    }
+}
+
+func convertVideoToGIF(videoURL: URL, gifURL: URL) async throws {
+    let asset = AVURLAsset(url: videoURL)
+    let duration = try await asset.load(.duration)
+    let durationSeconds = max(0.1, CMTimeGetSeconds(duration))
+
+    let fps = 15.0
+    let frameCount = max(1, min(900, Int(round(durationSeconds * fps))))
+    let delay = durationSeconds / Double(frameCount)
+
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.maximumSize = CGSize(width: 1280, height: 1280)
+    generator.requestedTimeToleranceBefore = .zero
+    generator.requestedTimeToleranceAfter = .zero
+    generator.appliesPreferredTrackTransform = true
+
+    try? FileManager.default.removeItem(at: gifURL)
+    guard let dest = CGImageDestinationCreateWithURL(
+        gifURL as CFURL,
+        UTType.gif.identifier as CFString,
+        frameCount,
+        nil
+    ) else {
+        throw NSError(domain: "SnapRec", code: 10, userInfo: [NSLocalizedDescriptionKey: "Failed to create GIF file."])
+    }
+
+    let fileProps: [CFString: Any] = [
+        kCGImagePropertyGIFDictionary: [
+            kCGImagePropertyGIFLoopCount: 0
+        ]
+    ]
+    CGImageDestinationSetProperties(dest, fileProps as CFDictionary)
+
+    let frameProps: [CFString: Any] = [
+        kCGImagePropertyGIFDictionary: [
+            kCGImagePropertyGIFUnclampedDelayTime: delay,
+            kCGImagePropertyGIFDelayTime: delay
+        ]
+    ]
+
+    for i in 0..<frameCount {
+        let time = CMTime(seconds: Double(i) * delay, preferredTimescale: 600)
+        let (cgImage, _) = try await generator.image(at: time)
+        CGImageDestinationAddImage(dest, cgImage, frameProps as CFDictionary)
+    }
+
+    if !CGImageDestinationFinalize(dest) {
+        throw NSError(domain: "SnapRec", code: 11, userInfo: [NSLocalizedDescriptionKey: "Failed to finalize GIF output."])
+    }
+}
+
 // MARK: - ScreenCaptureKit Region Recorder
 
 final class RegionRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate {
@@ -386,6 +460,7 @@ final class RegionRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegat
         appKitRect: NSRect,
         includeMic: Bool,
         outputURL: URL,
+        fileType: AVFileType,
         onStarted: @escaping (Error?) -> Void,
         onFinished: @escaping (Result<URL, Error>) -> Void
     ) {
@@ -440,7 +515,7 @@ final class RegionRecorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegat
 
                 let recConfig = SCRecordingOutputConfiguration()
                 recConfig.outputURL = outputURL
-                recConfig.outputFileType = .mov
+                recConfig.outputFileType = fileType
 
                 let newStream = SCStream(filter: filter, configuration: config, delegate: self)
                 let recOutput = SCRecordingOutput(configuration: recConfig, delegate: self)
@@ -516,6 +591,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let defaults = UserDefaults.standard
     private let presetKey = "HotkeyPreset"
     private let audioKey = "IncludeAudio"
+    private let formatKey = "RecordingFormat"
+    private let customSaveFolderKey = "CustomSaveFolder"
 
     private var currentPreset: HotkeyPreset {
         get {
@@ -525,6 +602,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         set {
             defaults.set(newValue.rawValue, forKey: presetKey)
             hotkeyManager.register(preset: newValue)
+            rebuildMenu()
+        }
+    }
+
+    private var currentFormat: RecordingFormat {
+        get {
+            let raw = defaults.string(forKey: formatKey) ?? RecordingFormat.mp4.rawValue
+            return RecordingFormat(rawValue: raw) ?? .mp4
+        }
+        set {
+            defaults.set(newValue.rawValue, forKey: formatKey)
             rebuildMenu()
         }
     }
@@ -601,11 +689,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shortcutRoot.submenu = shortcutMenu
         menu.addItem(shortcutRoot)
 
+        let formatMenu = NSMenu()
+        for fmt in RecordingFormat.allCases {
+            let item = NSMenuItem(title: fmt.label, action: #selector(selectFormat(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = fmt.rawValue
+            item.state = (fmt == currentFormat) ? .on : .off
+            formatMenu.addItem(item)
+        }
+        let formatRoot = NSMenuItem(title: "Format (\(currentFormat.shortLabel))", action: nil, keyEquivalent: "")
+        formatRoot.submenu = formatMenu
+        menu.addItem(formatRoot)
+
         menu.addItem(.separator())
+
+        let currentFolderName = saveDirectory().lastPathComponent
+        let saveMenu = NSMenu()
+
+        let chooseFolderItem = NSMenuItem(title: "Choose Folder...", action: #selector(chooseSaveFolder), keyEquivalent: "")
+        chooseFolderItem.target = self
+        saveMenu.addItem(chooseFolderItem)
+
+        let resetFolderItem = NSMenuItem(title: "Reset to Desktop", action: #selector(resetSaveFolder), keyEquivalent: "")
+        resetFolderItem.target = self
+        resetFolderItem.isEnabled = (defaults.string(forKey: customSaveFolderKey) != nil)
+        saveMenu.addItem(resetFolderItem)
+
+        saveMenu.addItem(.separator())
 
         let openFolderItem = NSMenuItem(title: "Open Save Folder", action: #selector(openSaveFolder), keyEquivalent: "")
         openFolderItem.target = self
-        menu.addItem(openFolderItem)
+        saveMenu.addItem(openFolderItem)
+
+        let saveRoot = NSMenuItem(title: "Save Location (\(currentFolderName))", action: nil, keyEquivalent: "")
+        saveRoot.submenu = saveMenu
+        menu.addItem(saveRoot)
 
         let permissionsMenu = NSMenu()
         let screenPermItem = NSMenuItem(
@@ -660,11 +778,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func startRecording(appKitRect: NSRect) {
-        let outputURL = makeOutputURL()
+        let format = currentFormat
+        let finalOutputURL = makeOutputURL(format: format)
+        let captureURL: URL
+        let fileType: AVFileType
+
+        if format == .gif {
+            captureURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("snaprec-\(UUID().uuidString).mov")
+            fileType = .mov
+        } else {
+            captureURL = finalOutputURL
+            fileType = (format == .mp4) ? .mp4 : .mov
+        }
+
         recorder.start(
             appKitRect: appKitRect,
             includeMic: includeAudio,
-            outputURL: outputURL,
+            outputURL: captureURL,
+            fileType: fileType,
             onStarted: { [weak self] error in
                 guard let self = self else { return }
                 if let error = error {
@@ -683,14 +815,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onFinished: { [weak self] result in
                 guard let self = self else { return }
-                self.updateStatusIcon(recording: false)
-                self.rebuildMenu()
                 switch result {
-                case .success(let url):
-                    if FileManager.default.fileExists(atPath: url.path) {
-                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                case .success(let recordedURL):
+                    if format == .gif {
+                        self.statusItem.button?.title = " GIF..."
+                        Task {
+                            do {
+                                try await convertVideoToGIF(videoURL: recordedURL, gifURL: finalOutputURL)
+                                try? FileManager.default.removeItem(at: recordedURL)
+                                await MainActor.run {
+                                    self.updateStatusIcon(recording: false)
+                                    self.rebuildMenu()
+                                    if FileManager.default.fileExists(atPath: finalOutputURL.path) {
+                                        NSWorkspace.shared.activateFileViewerSelecting([finalOutputURL])
+                                    }
+                                }
+                            } catch {
+                                try? FileManager.default.removeItem(at: recordedURL)
+                                await MainActor.run {
+                                    self.updateStatusIcon(recording: false)
+                                    self.rebuildMenu()
+                                    self.showError(title: "GIF conversion failed", message: error.localizedDescription)
+                                }
+                            }
+                        }
+                    } else {
+                        self.updateStatusIcon(recording: false)
+                        self.rebuildMenu()
+                        if FileManager.default.fileExists(atPath: recordedURL.path) {
+                            NSWorkspace.shared.activateFileViewerSelecting([recordedURL])
+                        }
                     }
                 case .failure(let error):
+                    self.updateStatusIcon(recording: false)
+                    self.rebuildMenu()
                     let nsErr = error as NSError
                     if nsErr.domain == "com.apple.ScreenCaptureKit.SCStreamErrorDomain" && nsErr.code == -3801 {
                         // macOS already shows its own Screen Recording permission prompt; don't cover it with an alert
@@ -730,22 +888,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func saveDirectory() -> URL {
-        if let customPath = UserDefaults(suiteName: "com.apple.screencapture")?.string(forKey: "location") {
-            let expanded = (customPath as NSString).expandingTildeInPath
+        if let customPath = defaults.string(forKey: customSaveFolderKey) {
             var isDir: ObjCBool = false
-            if FileManager.default.fileExists(atPath: expanded, isDirectory: &isDir), isDir.boolValue {
-                return URL(fileURLWithPath: expanded, isDirectory: true)
+            if FileManager.default.fileExists(atPath: customPath, isDirectory: &isDir), isDir.boolValue {
+                return URL(fileURLWithPath: customPath, isDirectory: true)
             }
         }
         return FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Desktop")
     }
 
-    private func makeOutputURL() -> URL {
+    private func makeOutputURL(format: RecordingFormat) -> URL {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
         let timestamp = formatter.string(from: Date())
-        let filename = "Screen Recording \(timestamp).mov"
+        let filename = "Screen Recording \(timestamp).\(format.ext)"
         return saveDirectory().appendingPathComponent(filename)
     }
 
@@ -755,6 +912,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let raw = sender.representedObject as? String, let preset = HotkeyPreset(rawValue: raw) {
             currentPreset = preset
         }
+    }
+
+    @objc private func selectFormat(_ sender: NSMenuItem) {
+        if let raw = sender.representedObject as? String, let format = RecordingFormat(rawValue: raw) {
+            currentFormat = format
+        }
+    }
+
+    @objc private func chooseSaveFolder() {
+        NSApp.activate()
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Choose"
+        panel.directoryURL = saveDirectory()
+        if panel.runModal() == .OK, let url = panel.url {
+            defaults.set(url.path, forKey: customSaveFolderKey)
+            rebuildMenu()
+        }
+    }
+
+    @objc private func resetSaveFolder() {
+        defaults.removeObject(forKey: customSaveFolderKey)
+        rebuildMenu()
     }
 
     @objc private func openSaveFolder() {

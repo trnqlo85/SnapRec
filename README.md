@@ -40,11 +40,11 @@ SnapRec eliminates the extra steps:
 
 - **Instant Drag-to-Record**: Starts capturing the selected rectangle immediately on mouse release.
 - **Zero Screen Dimming**: Transparent overlay keeps all built-in and external displays 100% clear while selecting.
-- **Native `ScreenCaptureKit` Engine**: Captures crisp 60 fps Retina-scaled `.mov` video cropped strictly to your dragged region.
+- **Native `ScreenCaptureKit` Engine**: Captures crisp 60 fps Retina-scaled **MP4**, **MOV**, or looping **GIF** clips cropped strictly to your dragged region.
 - **Multi-Display Ready**: Works seamlessly across your MacBook screen and external monitors.
 - **Customizable Shortcuts**: Switch between `⌘⇧6` (default), `⌃⇧4`, `⌥⇧4`, or `⌘⇧3` from the menu bar.
-- **Optional Microphone Audio**: Toggle microphone recording directly from the menu bar.
-- **Respects macOS Save Location**: Saves `Screen Recording YYYY-MM-DD at HH.MM.SS.mov` to your configured macOS screenshot folder (`~/Desktop` by default).
+- **Flexible Format & Save Folder**: Save to `~/Desktop` by default or pick any folder via **Save Location → Choose Folder...**; switch output between `.mp4`, `.mov`, and `.gif` anytime.
+- **Optional Microphone Audio & Quick Permissions**: Toggle mic capture and jump straight to Screen Recording / Microphone settings from the menu bar.
 - **Lightweight & Dependency-Free**: Pure Swift + AppKit + Carbon + ScreenCaptureKit; lives quietly in your menu bar (`LSUIElement`).
 
 ---
@@ -86,7 +86,10 @@ open /Applications/SnapRec.app
 | Cancel selection | **`Esc`** or **Right-Click** |
 | Switch shortcut preset | Menu Bar → **Shortcut** (`⌘⇧6`, `⌃⇧4`, `⌥⇧4`, `⌘⇧3`) |
 | Toggle microphone | Menu Bar → **Include Microphone Audio** |
-| Open recordings folder | Menu Bar → **Open Save Folder** |
+| Switch output format | Menu Bar → **Format** (`MP4`, `MOV`, `GIF`) |
+| Choose save folder | Menu Bar → **Save Location → Choose Folder...** / **Reset to Desktop** |
+| Open recordings folder | Menu Bar → **Save Location → Open Save Folder** |
+| Permission settings | Menu Bar → **Permissions** (**Screen Recording** / **Microphone**) |
 
 ---
 
