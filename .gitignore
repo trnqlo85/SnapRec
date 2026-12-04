@@ -1,0 +1,5 @@
+.DS_Store
+SnapRec.app/
+*.zip
+*.dmg
+Resources/AppIcon.iconset/

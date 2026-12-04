@@ -1,0 +1,93 @@
+<p align="center">
+  <img src="assets/hero-banner.png" alt="SnapRec — Drag-to-record screen regions on macOS" width="100%">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-15%2B-black?style=flat-square&logo=apple" alt="macOS 15+">
+  <img src="https://img.shields.io/badge/Swift-Native%20ScreenCaptureKit-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift ScreenCaptureKit">
+  <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License">
+</p>
+
+**SnapRec** brings `⌘⇧4`-style **drag-to-record** video capture to macOS. Press one shortcut, drag a box anywhere on your screen, and recording starts **the instant you release the mouse button**—with no toolbar, no dimmed screen, and no extra clicks.
+
+---
+
+## Why SnapRec?
+
+macOS has `⌘⇧4` for instant drag-to-screenshot, but built-in region video recording always forces you through `⌘⇧5` → *Record Selected Portion* → adjust frame → click *Record*.
+
+SnapRec eliminates the extra steps:
+
+1. **Press `⌘⇧6`** — your cursor turns into a crosshair across all displays.
+2. **Drag & release** — draw a rectangle with live `W × H` pixel dimensions and release to start recording immediately.
+3. **Press `⌘⇧6` again** (or click the red **REC** icon in the menu bar) — stops recording and reveals the `.mov` file in Finder.
+
+<p align="center">
+  <img src="assets/workflow-steps.png" alt="How SnapRec works in 3 steps" width="100%">
+</p>
+
+> **5-second demo video:** [Watch `demo.mp4`](assets/demo.mp4) (also attached to the [v1.0.0 Release](https://github.com/trnqlo85/SnapRec/releases/tag/v1.0.0)).
+
+---
+
+## Features
+
+- **Instant Drag-to-Record**: Starts capturing the selected rectangle immediately on mouse release.
+- **Zero Screen Dimming**: Transparent overlay keeps all built-in and external displays 100% clear while selecting.
+- **Native `ScreenCaptureKit` Engine**: Captures crisp 60 fps Retina-scaled `.mov` video cropped strictly to your dragged region.
+- **Multi-Display Ready**: Works seamlessly across your MacBook screen and external monitors.
+- **Customizable Shortcuts**: Switch between `⌘⇧6` (default), `⌃⇧4`, `⌥⇧4`, or `⌘⇧3` from the menu bar.
+- **Optional Microphone Audio**: Toggle microphone recording directly from the menu bar.
+- **Respects macOS Save Location**: Saves `Screen Recording YYYY-MM-DD at HH.MM.SS.mov` to your configured macOS screenshot folder (`~/Desktop` by default).
+- **Lightweight & Dependency-Free**: Pure Swift + AppKit + Carbon + ScreenCaptureKit; lives quietly in your menu bar (`LSUIElement`).
+
+---
+
+## Installation
+
+### Option 1: Download Prebuilt App (Recommended)
+
+1. Download **`SnapRec-v1.0.0-macOS.zip`** from the [Latest Release](https://github.com/trnqlo85/SnapRec/releases/latest).
+2. Unzip it and drag **`SnapRec.app`** into `/Applications`.
+3. Open **SnapRec** (if macOS warns about an unidentified developer on an ad-hoc signed app, right-click `SnapRec.app` → **Open**, or run `xattr -cr /Applications/SnapRec.app`).
+
+### Option 2: Build from Source
+
+Requires macOS 15+ with Xcode Command Line Tools (`swiftc`):
+
+```bash
+git clone https://github.com/trnqlo85/SnapRec.git
+cd SnapRec
+./build.sh
+mv SnapRec.app /Applications/
+open /Applications/SnapRec.app
+```
+
+---
+
+## Shortcuts & Menu Bar Controls
+
+| Action | Default Shortcut / Control |
+| --- | --- |
+| Start / Stop recording | **`⌘⇧6`** (`Command + Shift + 6`) |
+| Cancel selection | **`Esc`** or **Right-Click** |
+| Switch shortcut preset | Menu Bar → **Shortcut** (`⌘⇧6`, `⌃⇧4`, `⌥⇧4`, `⌘⇧3`) |
+| Toggle microphone | Menu Bar → **Include Microphone Audio** |
+| Open recordings folder | Menu Bar → **Open Save Folder** |
+
+---
+
+## Permissions & Troubleshooting
+
+- **Screen Recording Permission**: The first time you drag a region and release, macOS will ask for **Screen Recording** permission for **SnapRec** under **System Settings → Privacy & Security → Screen & System Audio Recording**. Enable **SnapRec** and reopen the app.
+- **Rebuilding from Source (Ad-Hoc Signing)**: Because `./build.sh` ad-hoc signs the binary (`codesign --sign -`), rebuilding changes the binary's signature hash. If macOS rejects capture after a rebuild even though the toggle looks enabled, reset the stale entry once in Terminal and reopen the app:
+  ```bash
+  tccutil reset All com.local.SnapRec
+  ```
+- **Logs**: Runtime and capture diagnostics are written to `~/Library/Logs/SnapRec.log`.
+
+---
+
+## License
+
+MIT © [trnqlo85](https://github.com/trnqlo85)
