@@ -593,6 +593,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let audioKey = "IncludeAudio"
     private let formatKey = "RecordingFormat"
     private let customSaveFolderKey = "CustomSaveFolder"
+    private let didCompleteOnboardingKey = "DidCompleteOnboarding"
+
+    private var onboardingFolderURL: URL?
+    private weak var onboardingFolderLabel: NSTextField?
 
     private var currentPreset: HotkeyPreset {
         get {
@@ -633,6 +637,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkeyManager.register(preset: currentPreset)
 
         rebuildMenu()
+
+        if !defaults.bool(forKey: didCompleteOnboardingKey) {
+            defaults.set(true, forKey: didCompleteOnboardingKey)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                self?.showFirstLaunchSetup()
+            }
+        }
     }
 
     private func updateStatusIcon(recording: Bool) {
@@ -935,9 +946,89 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func showFirstLaunchSetup() {
+        NSApp.activate()
+        onboardingFolderURL = nil
+
+        let alert = NSAlert()
+        alert.messageText = "Welcome to SnapRec"
+        alert.informativeText = "Choose your default recording format and save folder. You can change these anytime from the menu bar."
+        alert.addButton(withTitle: "Save & Start")
+        alert.addButton(withTitle: "Use Defaults")
+
+        let accessory = NSView(frame: NSRect(x: 0, y: 0, width: 340, height: 76))
+
+        let formatTitle = NSTextField(labelWithString: "Format:")
+        formatTitle.alignment = .right
+        formatTitle.frame = NSRect(x: 0, y: 46, width: 64, height: 20)
+        accessory.addSubview(formatTitle)
+
+        let formatPopup = NSPopUpButton(frame: NSRect(x: 72, y: 42, width: 260, height: 26), pullsDown: false)
+        for fmt in RecordingFormat.allCases {
+            formatPopup.addItem(withTitle: fmt.label)
+        }
+        if let idx = RecordingFormat.allCases.firstIndex(of: currentFormat) {
+            formatPopup.selectItem(at: idx)
+        }
+        accessory.addSubview(formatPopup)
+
+        let folderTitle = NSTextField(labelWithString: "Folder:")
+        folderTitle.alignment = .right
+        folderTitle.frame = NSRect(x: 0, y: 10, width: 64, height: 20)
+        accessory.addSubview(folderTitle)
+
+        let folderLabel = NSTextField(labelWithString: saveDirectory().lastPathComponent)
+        folderLabel.lineBreakMode = .byTruncatingMiddle
+        folderLabel.frame = NSRect(x: 74, y: 10, width: 162, height: 20)
+        accessory.addSubview(folderLabel)
+        onboardingFolderLabel = folderLabel
+
+        let chooseBtn = NSButton(title: "Choose...", target: self, action: #selector(pickOnboardingFolder))
+        chooseBtn.bezelStyle = .rounded
+        chooseBtn.frame = NSRect(x: 242, y: 5, width: 92, height: 28)
+        accessory.addSubview(chooseBtn)
+
+        alert.accessoryView = accessory
+
+        if alert.runModal() == .alertFirstButtonReturn {
+            let selectedIdx = formatPopup.indexOfSelectedItem
+            if selectedIdx >= 0 && selectedIdx < RecordingFormat.allCases.count {
+                currentFormat = RecordingFormat.allCases[selectedIdx]
+            }
+            if let chosenURL = onboardingFolderURL {
+                defaults.set(chosenURL.path, forKey: customSaveFolderKey)
+            }
+            rebuildMenu()
+        }
+
+        onboardingFolderURL = nil
+        onboardingFolderLabel = nil
+    }
+
+    @objc private func pickOnboardingFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Choose"
+        panel.directoryURL = onboardingFolderURL ?? saveDirectory()
+        if panel.runModal() == .OK, let url = panel.url {
+            onboardingFolderURL = url
+            onboardingFolderLabel?.stringValue = url.lastPathComponent
+        }
+    }
+
     @objc private func resetSaveFolder() {
         defaults.removeObject(forKey: customSaveFolderKey)
         rebuildMenu()
+
+        if !defaults.bool(forKey: didCompleteOnboardingKey) {
+            defaults.set(true, forKey: didCompleteOnboardingKey)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                self?.showFirstLaunchSetup()
+            }
+        }
     }
 
     @objc private func openSaveFolder() {

@@ -26,6 +26,10 @@ swiftc \
   "$ROOT_DIR/Sources/SnapRec.swift" \
   -o "$MACOS_DIR/SnapRec"
 
-codesign --force --deep --sign - "$APP_DIR"
+if security find-identity -v -p codesigning | grep -q "SnapRec Local"; then
+  codesign --force --deep --sign "SnapRec Local" "$APP_DIR"
+else
+  codesign --force --deep --sign - "$APP_DIR"
+fi
 
 echo "Built $APP_DIR"
