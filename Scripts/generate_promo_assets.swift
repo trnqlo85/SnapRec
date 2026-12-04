@@ -321,6 +321,244 @@ func drawWorkflowSteps(outURL: URL) throws {
     try savePNG(rep, to: outURL)
 }
 
+func drawMenuBarPreview(iconURL: URL, outURL: URL) throws {
+    let W = 1280
+    let H = 560
+    let (rep, ctx, cg) = makeBitmapContext(width: W, height: H)
+
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = ctx
+
+    let cs = CGColorSpaceCreateDeviceRGB()
+    let bgColors = [
+        NSColor(srgbRed: 0.063, green: 0.067, blue: 0.086, alpha: 1).cgColor,
+        NSColor(srgbRed: 0.094, green: 0.102, blue: 0.133, alpha: 1).cgColor
+    ] as CFArray
+    if let grad = CGGradient(colorsSpace: cs, colors: bgColors, locations: [0, 1]) {
+        cg.drawLinearGradient(grad, start: CGPoint(x: 0, y: 0), end: CGPoint(x: W, y: H), options: [])
+    }
+
+    // Subtle outer border
+    drawRoundedRect(cg, rect: CGRect(x: 1, y: 1, width: W - 2, height: H - 2), radius: 0, fill: .clear, stroke: NSColor.white.withAlphaComponent(0.08), lineWidth: 2)
+
+    // macOS Top Menu Bar (y: 524..560)
+    cg.setFillColor(NSColor.black.withAlphaComponent(0.55).cgColor)
+    cg.fill(CGRect(x: 0, y: 524, width: CGFloat(W), height: 36))
+    cg.setFillColor(NSColor.white.withAlphaComponent(0.10).cgColor)
+    cg.fill(CGRect(x: 0, y: 524, width: CGFloat(W), height: 1))
+
+    let barAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 13.5, weight: .semibold),
+        .foregroundColor: NSColor.white.withAlphaComponent(0.88)
+    ]
+    ("Finder   File   Edit   View   Window   Help" as NSString).draw(at: NSPoint(x: 24, y: 533), withAttributes: barAttrs)
+    ("Fri 22:04" as NSString).draw(at: NSPoint(x: CGFloat(W) - 86, y: 533), withAttributes: barAttrs)
+
+    // Highlighted SnapRec menu bar icon pill at x=1136, y=528
+    let iconPill = CGRect(x: 1136, y: 528, width: 38, height: 28)
+    drawRoundedRect(cg, rect: iconPill, radius: 6, fill: NSColor.white.withAlphaComponent(0.18))
+    // Minimal camera+plus glyph inside pill
+    drawRoundedRect(cg, rect: CGRect(x: 1144, y: 534, width: 22, height: 15), radius: 3.5, fill: .clear, stroke: .white, lineWidth: 1.6)
+    cg.setFillColor(NSColor(srgbRed: 1.0, green: 0.23, blue: 0.19, alpha: 1).cgColor)
+    cg.fillEllipse(in: CGRect(x: 1152, y: 538.5, width: 6, height: 6))
+
+    // LEFT PANEL: First-Launch Setup Dialog ("Welcome to SnapRec")
+    let cardRect = CGRect(x: 56, y: 76, width: 452, height: 392)
+    cg.saveGState()
+    cg.setShadow(offset: CGSize(width: 0, height: -14), blur: 30, color: NSColor.black.withAlphaComponent(0.55).cgColor)
+    drawRoundedRect(
+        cg,
+        rect: cardRect,
+        radius: 18,
+        fill: NSColor(srgbRed: 0.149, green: 0.153, blue: 0.180, alpha: 0.98),
+        stroke: NSColor.white.withAlphaComponent(0.14),
+        lineWidth: 1.5
+    )
+    cg.restoreGState()
+
+    // App Icon inside setup dialog
+    if let iconImage = NSImage(contentsOf: iconURL) {
+        iconImage.draw(in: NSRect(x: cardRect.midX - 38, y: cardRect.maxY - 96, width: 76, height: 76))
+    }
+
+    let welcomeAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 20, weight: .bold),
+        .foregroundColor: NSColor.white
+    ]
+    let wStr = "Welcome to SnapRec" as NSString
+    let wSz = wStr.size(withAttributes: welcomeAttrs)
+    wStr.draw(at: NSPoint(x: cardRect.midX - wSz.width / 2, y: cardRect.maxY - 128), withAttributes: welcomeAttrs)
+
+    let infoPara = NSMutableParagraphStyle()
+    infoPara.alignment = .center
+    let infoAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 13.5, weight: .regular),
+        .foregroundColor: NSColor(white: 0.74, alpha: 1),
+        .paragraphStyle: infoPara
+    ]
+    ("Choose your default recording format and save folder.\nYou can change these anytime from the menu bar." as NSString)
+        .draw(in: NSRect(x: cardRect.minX + 34, y: cardRect.maxY - 180, width: cardRect.width - 68, height: 44), withAttributes: infoAttrs)
+
+    let fieldLabelAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 13.5, weight: .medium),
+        .foregroundColor: NSColor(white: 0.85, alpha: 1)
+    ]
+    let valueAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 13.5, weight: .regular),
+        .foregroundColor: NSColor.white
+    ]
+
+    // Format row
+    ("Format:" as NSString).draw(at: NSPoint(x: cardRect.minX + 46, y: 230), withAttributes: fieldLabelAttrs)
+    let popupRect = CGRect(x: cardRect.minX + 114, y: 223, width: 294, height: 30)
+    drawRoundedRect(cg, rect: popupRect, radius: 7, fill: NSColor.white.withAlphaComponent(0.09), stroke: NSColor.white.withAlphaComponent(0.16), lineWidth: 1)
+    ("MP4 (.mp4)" as NSString).draw(at: NSPoint(x: popupRect.minX + 12, y: 229), withAttributes: valueAttrs)
+    ("⌄" as NSString).draw(at: NSPoint(x: popupRect.maxX - 22, y: 231), withAttributes: valueAttrs)
+
+    // Folder row
+    ("Folder:" as NSString).draw(at: NSPoint(x: cardRect.minX + 46, y: 180), withAttributes: fieldLabelAttrs)
+    let folderPill = CGRect(x: cardRect.minX + 114, y: 173, width: 186, height: 30)
+    drawRoundedRect(cg, rect: folderPill, radius: 7, fill: NSColor.white.withAlphaComponent(0.06), stroke: NSColor.white.withAlphaComponent(0.12), lineWidth: 1)
+    ("Desktop" as NSString).draw(at: NSPoint(x: folderPill.minX + 12, y: 179), withAttributes: valueAttrs)
+
+    let chooseBtn = CGRect(x: cardRect.minX + 310, y: 173, width: 98, height: 30)
+    drawRoundedRect(cg, rect: chooseBtn, radius: 7, fill: NSColor.white.withAlphaComponent(0.14), stroke: NSColor.white.withAlphaComponent(0.18), lineWidth: 1)
+    let cStr = "Choose..." as NSString
+    let cSz = cStr.size(withAttributes: valueAttrs)
+    cStr.draw(at: NSPoint(x: chooseBtn.midX - cSz.width / 2, y: chooseBtn.midY - cSz.height / 2), withAttributes: valueAttrs)
+
+    // Buttons row
+    let secBtn = CGRect(x: cardRect.minX + 44, y: 102, width: 174, height: 34)
+    drawRoundedRect(cg, rect: secBtn, radius: 8, fill: NSColor.white.withAlphaComponent(0.12), stroke: NSColor.white.withAlphaComponent(0.16), lineWidth: 1)
+    let secStr = "Use Defaults" as NSString
+    let secSz = secStr.size(withAttributes: valueAttrs)
+    secStr.draw(at: NSPoint(x: secBtn.midX - secSz.width / 2, y: secBtn.midY - secSz.height / 2), withAttributes: valueAttrs)
+
+    let priBtn = CGRect(x: cardRect.minX + 234, y: 102, width: 174, height: 34)
+    drawRoundedRect(cg, rect: priBtn, radius: 8, fill: NSColor(srgbRed: 0.039, green: 0.518, blue: 1.0, alpha: 1))
+    let priAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 13.5, weight: .semibold),
+        .foregroundColor: NSColor.white
+    ]
+    let priStr = "Save & Start" as NSString
+    let priSz = priStr.size(withAttributes: priAttrs)
+    priStr.draw(at: NSPoint(x: priBtn.midX - priSz.width / 2, y: priBtn.midY - priSz.height / 2), withAttributes: priAttrs)
+
+    // Caption below left panel
+    let capAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 13.5, weight: .medium),
+        .foregroundColor: NSColor(white: 0.62, alpha: 1)
+    ]
+    ("One-time first-launch setup (optional — change anytime)" as NSString)
+        .draw(at: NSPoint(x: cardRect.minX + 52, y: 44), withAttributes: capAttrs)
+
+    // RIGHT PANEL: Menu Bar Dropdown anchored below SnapRec icon
+    let menuRect = CGRect(x: 896, y: 234, width: 300, height: 284)
+    cg.saveGState()
+    cg.setShadow(offset: CGSize(width: 0, height: -14), blur: 32, color: NSColor.black.withAlphaComponent(0.65).cgColor)
+    drawRoundedRect(
+        cg,
+        rect: menuRect,
+        radius: 12,
+        fill: NSColor(srgbRed: 0.145, green: 0.149, blue: 0.176, alpha: 0.98),
+        stroke: NSColor.white.withAlphaComponent(0.16),
+        lineWidth: 1.2
+    )
+    cg.restoreGState()
+
+    enum MenuRow {
+        case item(String, String, Bool, Bool) // title, rightHint, highlighted, isSubmenu
+        case separator
+    }
+
+    let rows: [MenuRow] = [
+        .item("Drag to Record (⌘⇧6)", "", false, false),
+        .separator,
+        .item("Include Microphone Audio", "", false, false),
+        .item("Shortcut", "›", false, true),
+        .item("Format (MP4)", "›", true, true),
+        .separator,
+        .item("Save Location (Desktop)", "›", false, true),
+        .item("Permissions", "›", false, true),
+        .separator,
+        .item("Quit SnapRec", "⌘Q", false, false)
+    ]
+
+    let rowAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 14, weight: .regular),
+        .foregroundColor: NSColor.white.withAlphaComponent(0.92)
+    ]
+    let rowBoldAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 14, weight: .semibold),
+        .foregroundColor: NSColor.white
+    ]
+    let hintAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 14, weight: .medium),
+        .foregroundColor: NSColor.white.withAlphaComponent(0.55)
+    ]
+
+    var curY = menuRect.maxY - 12
+    var formatRowTopY: CGFloat = 0
+
+    for row in rows {
+        switch row {
+        case .separator:
+            curY -= 6
+            cg.setFillColor(NSColor.white.withAlphaComponent(0.10).cgColor)
+            cg.fill(CGRect(x: menuRect.minX + 12, y: curY, width: menuRect.width - 24, height: 1))
+            curY -= 6
+        case .item(let title, let hint, let highlighted, _):
+            curY -= 28
+            let itemRect = CGRect(x: menuRect.minX + 6, y: curY, width: menuRect.width - 12, height: 26)
+            if highlighted {
+                formatRowTopY = curY + 26
+                drawRoundedRect(cg, rect: itemRect, radius: 6, fill: NSColor(srgbRed: 0.039, green: 0.518, blue: 1.0, alpha: 0.92))
+            }
+            (title as NSString).draw(
+                at: NSPoint(x: menuRect.minX + 18, y: curY + 4),
+                withAttributes: highlighted ? rowBoldAttrs : rowAttrs
+            )
+            if !hint.isEmpty {
+                let hAttrs = highlighted ? rowBoldAttrs : hintAttrs
+                let hSz = (hint as NSString).size(withAttributes: hAttrs)
+                (hint as NSString).draw(at: NSPoint(x: menuRect.maxX - 18 - hSz.width, y: curY + 4), withAttributes: hAttrs)
+            }
+            curY -= 4
+        }
+    }
+
+    // Popped-open Format Submenu to the left of "Format (MP4)"
+    let subH: CGFloat = 104
+    let subRect = CGRect(x: 684, y: formatRowTopY - subH + 6, width: 204, height: subH)
+    cg.saveGState()
+    cg.setShadow(offset: CGSize(width: 0, height: -10), blur: 24, color: NSColor.black.withAlphaComponent(0.6).cgColor)
+    drawRoundedRect(
+        cg,
+        rect: subRect,
+        radius: 11,
+        fill: NSColor(srgbRed: 0.145, green: 0.149, blue: 0.176, alpha: 0.98),
+        stroke: NSColor.white.withAlphaComponent(0.16),
+        lineWidth: 1.2
+    )
+    cg.restoreGState()
+
+    let fmtItems = [("✓  MP4 (.mp4)", true), ("     MOV (.mov)", false), ("     GIF (.gif)", false)]
+    var subY = subRect.maxY - 10
+    for (label, selected) in fmtItems {
+        subY -= 28
+        if selected {
+            drawRoundedRect(cg, rect: CGRect(x: subRect.minX + 6, y: subY, width: subRect.width - 12, height: 26), radius: 6, fill: NSColor(srgbRed: 0.039, green: 0.518, blue: 1.0, alpha: 0.92))
+        }
+        (label as NSString).draw(at: NSPoint(x: subRect.minX + 14, y: subY + 4), withAttributes: selected ? rowBoldAttrs : rowAttrs)
+        subY -= 2
+    }
+
+    ("Live Menu Bar Controls" as NSString).draw(at: NSPoint(x: menuRect.minX + 68, y: 194), withAttributes: capAttrs)
+
+    NSGraphicsContext.restoreGraphicsState()
+    try savePNG(rep, to: outURL)
+}
+
 let fm = FileManager.default
 let root = URL(fileURLWithPath: fm.currentDirectoryPath)
 let assetsDir = root.appendingPathComponent("assets")
@@ -329,4 +567,5 @@ try fm.createDirectory(at: assetsDir, withIntermediateDirectories: true)
 let iconURL = root.appendingPathComponent("Resources/AppIcon.png")
 try drawHeroBanner(iconURL: iconURL, outURL: assetsDir.appendingPathComponent("hero-banner.png"))
 try drawWorkflowSteps(outURL: assetsDir.appendingPathComponent("workflow-steps.png"))
+try drawMenuBarPreview(iconURL: iconURL, outURL: assetsDir.appendingPathComponent("menubar-menu.png"))
 print("Generated promo assets in \(assetsDir.path)")

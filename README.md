@@ -80,6 +80,10 @@ open /Applications/SnapRec.app
 
 ## Shortcuts & Menu Bar Controls
 
+<p align="center">
+  <img src="assets/menubar-menu.png" alt="SnapRec menu bar controls and first-launch setup" width="100%">
+</p>
+
 | Action | Default Shortcut / Control |
 | --- | --- |
 | Start / Stop recording | **`⌘⇧6`** (`Command + Shift + 6`) |
