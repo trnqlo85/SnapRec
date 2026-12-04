@@ -26,7 +26,13 @@ SnapRec eliminates the extra steps:
   <img src="assets/workflow-steps.png" alt="How SnapRec works in 3 steps" width="100%">
 </p>
 
-> **5-second demo video:** [Watch `demo.mp4`](assets/demo.mp4) (also attached to the [v1.0.0 Release](https://github.com/trnqlo85/SnapRec/releases/tag/v1.0.0)).
+## Demo
+
+<p align="center">
+  <img src="assets/demo.gif" alt="SnapRec 5-second drag-to-record demo" width="100%">
+</p>
+
+> Prefer MP4? Download [`demo.mp4`](https://github.com/trnqlo85/SnapRec/releases/download/v1.0.0/demo.mp4) from the [v1.0.0 Release](https://github.com/trnqlo85/SnapRec/releases/tag/v1.0.0).
 
 ---
 
