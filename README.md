@@ -20,7 +20,7 @@ SnapRec eliminates the extra steps:
 
 1. **Press `⌘⇧6`** — your cursor turns into a crosshair across all displays.
 2. **Drag & release** — draw a rectangle with live `W × H` pixel dimensions and release to start recording immediately.
-3. **Press `⌘⇧6` again** (or click the red **REC** icon in the menu bar) — stops recording and reveals the `.mov` file in Finder.
+3. **Press `⌘⇧6` again** (or click the red **REC** icon in the menu bar) — stops recording and reveals your `.mp4` / `.mov` / `.gif` in Finder.
 
 <p align="center">
   <img src="assets/workflow-steps.png" alt="How SnapRec works in 3 steps" width="100%">
@@ -50,6 +50,8 @@ SnapRec eliminates the extra steps:
 ---
 
 ## Installation
+
+> **Note:** Prebuilt downloads (`DMG`, `ZIP`, and Homebrew Cask) are compiled for **Apple Silicon (`arm64`)** on macOS 15+. Intel Macs can build natively from source using Option 3.
 
 ### Option 1: Homebrew (Recommended)
 
@@ -100,9 +102,9 @@ open /Applications/SnapRec.app
 ## Permissions & Troubleshooting
 
 - **Screen Recording Permission**: The first time you drag a region and release, macOS will ask for **Screen Recording** permission for **SnapRec** under **System Settings → Privacy & Security → Screen & System Audio Recording**. Enable **SnapRec** and reopen the app.
-- **Rebuilding from Source (Ad-Hoc Signing)**: Because `./build.sh` ad-hoc signs the binary (`codesign --sign -`), rebuilding changes the binary's signature hash. If macOS rejects capture after a rebuild even though the toggle looks enabled, reset the stale entry once in Terminal and reopen the app:
+- **Rebuilding from Source (Ad-Hoc Signing)**: Because `./build.sh` ad-hoc signs the binary (`codesign --sign -` unless a `"SnapRec Local"` certificate exists in Keychain), rebuilding changes the binary's signature hash. If macOS rejects capture after an update even though the toggle looks enabled, open **SnapRec → Permissions → Screen Recording Settings...**, select **SnapRec**, click **`−`** to remove the stale entry, then click **`+`** to re-add `/Applications/SnapRec.app` (and click **Quit & Reopen**). You can also reset via Terminal:
   ```bash
-  tccutil reset All com.local.SnapRec
+  tccutil reset ScreenCapture com.local.SnapRec
   ```
 - **Logs**: Runtime and capture diagnostics are written to `~/Library/Logs/SnapRec.log`.
 
